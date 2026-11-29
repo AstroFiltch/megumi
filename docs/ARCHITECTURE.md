@@ -66,7 +66,7 @@ Full budget table: docs/ROADMAP.md §2 — all values are budgets/estimates unti
 - **D4 — Extensions Android-only; macOS = built-in providers; JS-on-JVM spike in Stage 12, default off.**
 - **D5 — Data = SQLDelight 2.4.1 stack.** Migration changes gated by tests.
 - **D6 — No telemetry: FOSS lineage; crash reporting off by default (§29); local diagnostics only.**
-- **D7 — GitHub Actions = build authority; macOS jobs gated for cost (R7); artifacts attached per stage.**
+- **D7 — GitHub Actions = build authority; macOS jobs gated for cost (R3); artifacts attached per stage.**
 - **D8 — Apache-2.0 license + NOTICE attribution (Mihon and Apache-2.0 forks); MPL-2.0 projects are reference-only.**
 - **D9 — Reuse the upstream image/reader stack (imagedecoder, coil3); bounded webtoon engine work in Stage 5 (§7/§8).**
 - **D10 — Test stack = upstream lineage (junit-jupiter, kotest-assertions, mockk); instrumented tests + Macrobenchmark from Stage 5.**
