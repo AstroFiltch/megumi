@@ -31,25 +31,31 @@ Findings (evidence in docs/AUDIT.md §3–§5):
 
 Alternatives rejected (ratified): full-CMP shared UI (native-UX bar + runtime weight on Android Go), K/N macosArm64-only (abandons Intel), pure-Swift duplicate logic (highest maintenance cost).
 
-**Stage 1 build consequence:** the shared core modules are plain Kotlin/JVM libraries (`org.jetbrains.kotlin.jvm`), not upstream's KMP-with-Android-target shape. Rationale: D3 makes the JVM the shared runtime on both platforms; plain JVM modules remove the KMP/AGP-library plugin complexity from the critical path while delivering identical shared logic today. The upstream KMP shape is reintroduced only if the Stage 12 spike shows a concrete need (R7) — this is a build-shape decision, not an architecture change.
+**Stage 1 build consequence (superseded by ADR-0002):** the imported upstream workspace keeps its own module shape — KMP-ready Gradle build with convention plugins, android-target configuration (AUDIT.md §3.2) — because the CI-driven import delivers the real v0.21.3 tree (binaries and wrapper included), restoring D1's full letter. Megumi adds two seed modules of its own: `core/bridge` (the D3 localhost-bridge JSON contract, plain Kotlin/JVM so it compiles and tests on the macOS runners from day one) and `macos/MegumiBridgeKit` (SwiftPM mirror of that contract). The dedicated shared JVM core for macOS remains the Stage 12 spike (D3, R7); the upstream KMP shape is the baseline that spike will extend.
 
-## 3. Module plan
+## 3. Module plan (imported v0.21.3 workspace + Megumi seeds)
 
-- **`core/common`** — logging facade, `AppError` hierarchy, shared constants (includes the `mihon.core.common.extensions` shim used by imported upstream files).
-- **`core/model`** — Megumi domain models (Manga, Chapter, Category, ReadingHistory) + pure logic.
-- **`core/bridge`** — kotlinx-serialization DTOs defining the localhost macOS bridge contract (v1), mirrored 1:1 by `macos/MegumiBridgeKit` in Swift.
-- **`core/database`** — SQLDelight v1 schema (manga, chapters, categories, manga-category, history) + migration-test harness.
-- **`core/network`** — OkHttp client factory + the §18 cross-origin credential-redaction interceptor.
-- **`core/source-api`** — verbatim-imported upstream source interfaces/models (see §7) + Megumi test fixtures.
-- **`androidApp`** — minimal Compose application shell (theme, single Library screen with an honest empty state, build-info diagnostics). Real navigation/UI begins in Stage 2.
-- **`macos/MegumiBridgeKit`** — SwiftPM package: bridge DTO mirrors + JSON codec tests (compiled and tested on both macOS runners from Stage 1).
+Upstream modules land with the import (D1 baseline; spec-section ownership noted):
 
-Deferred by design (ledger in §7): upstream `app` UI modules, `data` schema (Stage 3 comparison), network package + `HttpSource`/`ParsedHttpSource`/`ConfigurableSource` (Stage 6), telemetry module (never imported, per D6).
+- **`:app`** — Compose application: UI shell, navigation, settings, reader consumers (§2 design system applies here and in `presentation-core`).
+- **`:core:common`** — networking stack (OkHttp, DoH, interceptors incl. the sensitive-header redaction default, §18/§29), storage utils, security/privacy preferences.
+- **`:core:archive` / `:core:metadata` / `:core:metro`** — archive reading (ZIP/RAR/7z/Epub), metadata parsing, DI wiring.
+- **`:data`** — SQLDelight database (schema + migrations + `verifySqlDelightMigration` gate), repositories, backup serializers (§27).
+- **`:domain`** — business models and interactors (the shared business logic).
+- **`:source-api` / `:source-local`** — source/extension contract (Tachiyomi 1.4 API preserved, §18) and local-file sources (§19).
+- **`:i18n` / `:icons:*` / `:presentation-core` / `:presentation-widget` / `:baseline-profile`** — strings, icon assets, shared presentation components, widget groundwork, startup baseline profiles.
+- **`:telemetry`** — noop variant only (D6; the Firebase source variant is deleted by the import transform).
+
+Megumi additions:
+
+- **`core/bridge`** — macOS bridge contract v1 (kotlinx-serialization DTOs, plain JVM; tests run on all three CI runners).
+- **`macos/MegumiBridgeKit`** — SwiftPM mirror of the bridge contract (build + test on both macOS runners).
+- **`docs/`, `scripts/import/`, `licenses/`, `.github/workflows/`** — governance, import tooling, license retention, CI.
 
 ## 4. Security boundaries (§18, §29)
 
 - Extension APKs = untrusted code (Stage 6). Inherits Mihon v0.21.x hardening: install/update only from the pinned origin repo, limited API surface, content classification enforced, sensitive-header redaction default-on. Megumi adds the §18 diagnostics lab — presented as diagnostics, never as a security guarantee.
-- **`core/network` implements §18's cross-origin rule from Stage 1:** cookies, authorization and source-specific request headers are stripped when a redirect crosses to an unrelated origin (unit-tested with MockWebServer).
+- **§18 cross-origin rule:** upstream's networking stack (`:core:common`) ships sensitive-header redaction default-on; Megumi's own origin-guard interceptor (cookies, authorization and source-specific headers stripped on cross-origin redirects, MockWebServer-tested) lands with the Stage 6 extension hardening.
 - macOS core: no dynamic extension loading by default; built-in providers only; per-provider network egress; App Sandbox + hardened runtime at packaging (Stage 12).
 - Secrets/credentials: never committed (§31); tracker OAuth tokens in platform keystores (§23); logs redacted. Release signing keys are user-held.
 - Backups: `.tachibk` import retained (§27); restore validates before touching the database (Stage 11).
@@ -63,7 +69,7 @@ Deferred by design (ledger in §7): upstream `app` UI modules, `data` schema (St
 
 ## 6. Decision log — ratified 2026-11-30
 
-- **D1 — Import Mihon v0.21.3 lineage.** RATIFIED with owner condition: the pinned v0.21.3 foundation preserves `.tachibk` (§27) and Tachiyomi 1.4 extension (§18) compatibility. Tag commit `feadad5e1e2bf638be6e2ca317d11657b09d4596`. Import mechanics per §7 ledger.
+- **D1 — Import Mihon v0.21.3 lineage.** RATIFIED with owner condition: the pinned v0.21.3 foundation preserves `.tachibk` (§27) and Tachiyomi 1.4 extension (§18) compatibility. Tag commit `feadad5e1e2bf638be6e2ca317d11657b09d4596`. Import mechanics per §7 / ADR-0002 (CI-driven import).
 - **D2 — macOS UI = SwiftUI/AppKit @ 13.0.** RATIFIED with owner condition: Intel compatibility and memory usage are measured requirements (§5 above).
 - **D3 — macOS core = JVM service + localhost bridge.** RATIFIED with the same measurement condition. Stage 1 delivers the JSON bridge contract (`core/bridge` + `MegumiBridgeKit`).
 - **D4 — Extensions Android-only; macOS = built-in + remote providers.** RATIFIED as proposed.
@@ -74,40 +80,21 @@ Deferred by design (ledger in §7): upstream `app` UI modules, `data` schema (St
 - **D9 — Reuse the upstream image/reader stack; bounded webtoon work in Stage 5.** RATIFIED as proposed.
 - **D10 — Test stack = junit-jupiter/kotest-assertions (+ mockk where needed); device + performance testing at the planned stages (Stage 5 onward).** RATIFIED with owner condition: progressive, evidence-backed.
 
-## 7. Upstream import strategy and ledger
+## 7. Upstream import strategy (superseded by ADR-0002)
 
-Constraint discovered at implementation: the sandbox has no git write credentials, so **all repository writes go through the authorized GitHub API channel, which accepts text files one commit at a time**. The v0.21.3 tree contains **1,453 files** (723 in `app`, 141 icon assets, 138 i18n files) — a single-pass full import is not feasible through this channel and binary assets cannot pass through it at all. Strategy: import what Stage 1 needs verbatim, keep a public ledger, and complete the remaining import through staged batches in later stages (or a one-time owner-side `git push` of the rebranded tree if the owner prefers to supply credentials — decision open to the owner).
+Earlier revisions of this section described a per-file "import ledger" forced by the sandbox's text-only API write channel. That constraint is lifted by the CI-driven import (ADR-0002): a standard-hosted-runner workflow downloads the pinned tag archive, records the resolved commit, tag object and archive SHA-256 in `docs/UPSTREAM.md`, copies the tree into the repository root with a small explicit exclusion list, retains the upstream Apache-2.0 text verbatim at `licenses/mihon-Apache-2.0.txt`, deletes the Firebase telemetry source variant (D6), applies the authored `branding.patch` and `detach-telemetry.patch`, sanity-checks the result, and pushes branch `import/mihon-v0.21.3` for CI verification and PR review. No force-push; the branch only fast-forwards; the transform is idempotent.
 
-**Upstream reference:** `mihonapp/mihon` tag `v0.21.3`, commit `feadad5e1e2bf638be6e2ca317d11657b09d4596`, Gradle 9.8.2, AGP 9.4.1, Kotlin 2.4.21, catalog `gradle/libs.versions.toml` (provenance recorded per file in its provenance header).
+**Upstream reference:** `mihonapp/mihon` tag `v0.21.3`, commit `feadad5e1e2bf638be6e2ca317d11657b09d4596`, tag object `aa2fd41232a0df39eb1197797e07ec81b89b9521`, archive SHA-256 `5707c207e2cad5d867c6c0f4f3e33255c344f16453ffae6c9b616160504ad95e`.
 
-### 7.1 Imported verbatim (this stage)
-
-`source-api` model/interface set — 13 files listed in `NOTICE.md` (packages preserved: `eu.kanade.tachiyomi.source.*` — required for future extension-API compatibility, §18). Provenance headers added; no content removed.
-
-### 7.2 Adapted (deviations documented in file headers)
-
-- `model/FilterList.kt` — Compose `@Stable` annotation removed (JVM core has no Compose runtime).
-- `model/Page.kt` — `android.net.Uri` → `java.net.URI`.
-- `core/common` — new `mihon.core.common.extensions.Constants.kt` shim providing `EMPTY`, referenced by the upstream `SMangaImpl`/`SChapterImpl`.
-
-### 7.3 Deferred (tracked for later stages)
-
-| Item | Upstream size | Planned stage | Reason |
-| --- | --- | --- | --- |
-| `app` module (UI, DI, everything user-facing) | 723 files | Stage 2+ staged batches | too large for one pass; UI work starts Stage 2 |
-| `i18n` (moko-resources strings) | 138 files | Stage 2 | pairs with the first UI screens |
-| `icons` assets | 141 files | Stage 2/13 | binary assets — cannot pass the text-only channel; app ships without launcher icon assets in Stage 1 |
-| `data` SQLDelight schema (12 `.sq` files) + repositories | 60 files | Stage 3 | Megumi v1 schema authored fresh in Stage 1; upstream schema compared/merged at Stage 3 before any user data exists |
-| `eu.kanade.tachiyomi.network` + `HttpSource`/`ParsedHttpSource`/`ConfigurableSource` | part of `core/common`+`source-api` | Stage 6 | extension loading lands with the extension system; Megumi's own client factory covers Stage 1 needs |
-| `presentation-core` / `presentation-widget` | 100 files | Stage 2/13 | widget work is Stage 13 |
-| build-logic convention plugins | 22 files | n/a | replaced by direct per-module build files with the same pins; revisit only if module count justifies it |
-| `telemetry` | 6 files | never (D6) | stripped |
-| Gradle wrapper binaries | 2 files | when a git-credential path exists | binary; CI pins Gradle 9.8.2 via `gradle/actions/setup-gradle` instead |
+- **Exclusions** (upstream paths replaced by Megumi governance): `README.md`, `LICENSE`, `.github/**`. Everything else lands — the whole foundation, including binaries and the Gradle wrapper.
+- **Patches** (authored against the real tag tree, applied by the import): `branding.patch` (applicationId `app.megumi`, `app_name` Megumi, `rootProject.name` Megumi, `:core:bridge` include) and `detach-telemetry.patch` (`includeTelemetry` pinned false; Firebase plugin applications, Firebase catalog entries and the Crashlytics build-block removed).
+- Telemetry evidence (D6): `telemetry/src/firebase/**` deleted; the noop variant compiles; the settings/onboarding telemetry UI self-hides via `telemetryIncluded`; no Firebase dependency or plugin remains in the build.
 
 ## 8. Build system notes (Stage 1)
 
-- Gradle 9.8.2 (upstream wrapper pin), AGP 9.4.1 (upstream tag pin — `main@HEAD` values are not used), Kotlin 2.4.21, Java toolchain 17.
-- **compileSdk 36 in Stage 1** (upstream tags 37.2, an AGP 9 minor-SDK value): Stage 1 uses only stable AndroidX APIs; the upstream value is adopted when its APIs are first needed. Deviation is recorded here rather than silently inherited.
-- `androidApp` `applicationId` is `app.megumi`; upstream packages (`eu.kanade.tachiyomi.*`) are preserved inside imported source files for compatibility.
-- No Gradle wrapper in-repo (see ledger); CI installs Gradle 9.8.2 via `gradle/actions/setup-gradle` with a pinned version.
-- Repositories: `google()`, `mavenCentral()`, `gradlePluginPortal()` — no JitPack dependency in Stage 1.
+- Pins verified to exist on the live repositories during implementation: Gradle 9.8.2 (wrapper, committed by the import), AGP 9.4.1, Kotlin 2.4.21, Compose BOM-beta 2026.10.01, SQLDelight 2.4.1, OkHttp 5.5.1, coroutines 1.11.0, serialization 1.12.0, junit-jupiter 6.1.3, kotest-assertions 6.2.6, mockk 1.14.11.
+- JDK: Kotlin toolchain 17 (upstream `mihon.versions.toml`); CI runs Gradle on temurin 21, mirroring upstream's own `.github/.java-version`.
+- compileSdk 37.2 / minSdk 26 / targetSdk 36 — upstream tag values, spec §4 baseline preserved.
+- `applicationId` is `app.megumi` (branding patch); source packages remain upstream's (`eu.kanade.tachiyomi.*` etc.) — extension ABI compatibility (§18) is preserved by keeping the FQCNs.
+- The Gradle wrapper jar is committed by the import (binary transport is native to the CI path), so `./gradlew` works everywhere.
+- macOS runners get the Android SDK via `android-actions/setup-android`, because the workspace configures Android modules even for JVM-only tasks.
