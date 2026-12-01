@@ -8,7 +8,7 @@ Every claim below is tied to evidence collected on 2026-11-29/30. Raw probe outp
 
 | Item | Evidence |
 | --- | --- |
-| Visibility | Private (GitHub API) |
+| Visibility | Private at audit time; **changed to public by the owner on 2026-11-30** (see ROADMAP R3/R10 and ADR-0002) |
 | Created | 2026-11-29T13:16:27Z |
 | Description | "a mihon based manga/manhwa/comic and other similar reader" |
 | Initial state | Completely empty — no branches, no commits (API: "Git Repository is empty" on `refs/heads/main`) |
@@ -85,7 +85,7 @@ License rule for integration (spec §3): Apache-2.0 forks are code-eligible with
 - **Intel macOS**: Kotlin/Native `macosX64` is support-tier 3 and deprecated starting Kotlin 2.3 (kotlinlang "What's new in Kotlin 2.3.0"; YouTrack KT-78660) — an Intel target built on K/N would rest on a deprecated backend while Mihon tracks Kotlin 2.4.21.
 - **GitHub runners**: `macos-13` and `macos-14` images are retired (macos-14 retirement logged from Nov 27, 2026 in actions/runner-images); Intel verification must use `macos-15-intel`/`macos-26-intel`; Apple Silicon via `macos-15`/`macos-26`; Android CI on `ubuntu-24.04`/`ubuntu-26.04`.
 - **macOS deployment**: target macOS 13 (Ventura) to cover the required 13.7.8; Xcode runner support for macOS 13 deployment is a Stage 12 verification item.
-- **macOS CI minutes**: private-repo macOS runners bill at 10× — budget risk R7.
+- **macOS CI minutes**: private-repo macOS runners bill at 10× — budget risk R3 (superseded 2026-11-30: the repository is public and standard hosted runners are free).
 - **Android Go**: minSdk 26 matches upstream; 2 GB-device constraints drive the bounded pipelines in ROADMAP §2.
 
 ## 6. Upstream compatibility summary (spec §32 Stage 0)

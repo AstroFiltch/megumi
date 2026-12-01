@@ -86,9 +86,10 @@ Earlier revisions of this section described a per-file "import ledger" forced by
 
 **Upstream reference:** `mihonapp/mihon` tag `v0.21.3`, commit `feadad5e1e2bf638be6e2ca317d11657b09d4596`, tag object `aa2fd41232a0df39eb1197797e07ec81b89b9521`, archive SHA-256 `5707c207e2cad5d867c6c0f4f3e33255c344f16453ffae6c9b616160504ad95e`.
 
-- **Exclusions** (upstream paths replaced by Megumi governance): `README.md`, `LICENSE`, `.github/**`. Everything else lands — the whole foundation, including binaries and the Gradle wrapper.
+- **Exclusions** (upstream paths replaced by Megumi governance): `README.md`, `LICENSE`, `.github/**`, `app/google-services.json` (dead Firebase template config once the plugins are detached), `CHANGELOG.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `.idea/`, `fastlane/` (upstream meta — Megumi governance lives in `docs/`; meta files remain retrievable from the pinned archive). Everything else lands — the whole foundation, including binaries and the Gradle wrapper. *(Amendment disclosed 2026-12-01: the exclusion list grew beyond the original three entries; rationale recorded here before the first import run.)*
 - **Patches** (authored against the real tag tree, applied by the import): `branding.patch` (applicationId `app.megumi`, `app_name` Megumi, `rootProject.name` Megumi, `:core:bridge` include) and `detach-telemetry.patch` (`includeTelemetry` pinned false; Firebase plugin applications, Firebase catalog entries and the Crashlytics build-block removed).
-- Telemetry evidence (D6): `telemetry/src/firebase/**` deleted; the noop variant compiles; the settings/onboarding telemetry UI self-hides via `telemetryIncluded`; no Firebase dependency or plugin remains in the build.
+- Telemetry evidence (D6): `telemetry/src/firebase/**` deleted; the noop variant compiles; the settings/onboarding telemetry UI self-hides via `telemetryIncluded`; no Firebase dependency or plugin remains in the build. Telemetry is pinned off twice: `include-telemetry=false` in `gradle.properties` and `includeTelemetry` hard-pinned `false` in build-logic `BuildConfig.kt` (no `-P` override can resurrect it).
+- **Disclosed deviation (2026-12-01):** `detach-telemetry.patch` also corrects an upstream latent bug — `telemetry/build.gradle.kts` referenced `src/noop/AndroidManifext.xml` (typo); the file on disk is `AndroidManifest.xml`. Upstream's own CI never builds with telemetry detached, so the path was never exercised; Megumi's CI builds `assembleDebug` with telemetry detached, where the path must resolve.
 
 ## 8. Build system notes (Stage 1)
 
