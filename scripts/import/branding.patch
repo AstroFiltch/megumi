@@ -1,0 +1,45 @@
+diff --git a/app/build.gradle.kts b/app/build.gradle.kts
+index 401cb9c..5bd2b09 100644
+--- a/app/build.gradle.kts
++++ b/app/build.gradle.kts
+@@ -27,7 +27,7 @@ android {
+     namespace = "eu.kanade.tachiyomi"
+ 
+     defaultConfig {
+-        applicationId = "app.mihon"
++        applicationId = "app.megumi"
+ 
+         versionCode = 39
+         versionName = "0.21.3"
+diff --git a/i18n/src/commonMain/moko-resources/base/strings.xml b/i18n/src/commonMain/moko-resources/base/strings.xml
+index 32e6dca..5a9bab3 100644
+--- a/i18n/src/commonMain/moko-resources/base/strings.xml
++++ b/i18n/src/commonMain/moko-resources/base/strings.xml
+@@ -1,6 +1,6 @@
+ <?xml version="1.0" encoding="utf-8"?>
+ <resources>
+-    <string name="app_name" translatable="false">Mihon</string>
++    <string name="app_name" translatable="false">Megumi</string>
+ 
+     <!-- Generic strings -->
+     <string name="on">On</string>
+diff --git a/settings.gradle.kts b/settings.gradle.kts
+index 510f286..e7029c0 100644
+--- a/settings.gradle.kts
++++ b/settings.gradle.kts
+@@ -28,13 +28,14 @@ dependencyResolutionManagement {
+ 
+ enableFeaturePreview("TYPESAFE_PROJECT_ACCESSORS")
+ 
+-rootProject.name = "Mihon"
++rootProject.name = "Megumi"
+ include(":app")
+ include(":baseline-profile")
+ include(":core-metadata")
+ include(":core:archive")
+ include(":core:common")
+ include(":core:metro")
++include(":core:bridge")
+ include(":data")
+ include(":domain")
+ include(":i18n")

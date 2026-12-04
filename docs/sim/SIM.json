@@ -1,0 +1,62 @@
+{
+  "schema": "megumi.sim/1",
+  "updated": "2026-12-01",
+  "project": {
+    "name": "Megumi",
+    "repo": "AstroFiltch/megumi",
+    "license": "GPL-3.0 (framework); upstream code Apache-2.0 retained verbatim",
+    "development_branch": "develop",
+    "default_branch": "main"
+  },
+  "state_at_last_update": {
+    "develop_commit": "3018285f12878f550dcece3ea1906186df258de8",
+    "stage": "1 (in progress, owner-ratified 2026-11-30)",
+    "completed": [
+      "Stage 0 audit + docs pushed",
+      "ADR-0001/0002/0003 pushed",
+      "import tooling v1 pushed + dry-run validated",
+      "CI trio corrected per 11 owner requirements + validated 46/46"
+    ],
+    "in_flight": [
+      "docs commit (PROJECT-STATUS.md, docs/sim/, ADR-0002 factual amendment)",
+      "corrected CI trio push -> import workflow executes -> PR import/mihon-v0.21.3 -> develop"
+    ],
+    "blocked_on_owner": [
+      "import PR merge approval",
+      "approval of GITHUB_TOKEN PR workflow runs"
+    ]
+  },
+  "upstream_lock": {
+    "repo": "mihonapp/mihon",
+    "tag": "v0.21.3",
+    "commit": "feadad5e1e2bf638be6e2ca317d11657b09d4596",
+    "tag_object": "aa2fd41232a0df39eb1197797e07ec81b89b9521",
+    "archive_sha256": "5707c207e2cad5d867c6c0f4f3e33255c344f16453ffae6c9b616160504ad95e",
+    "last_live_verification": "2026-12-01 (API + fresh archive download)"
+  },
+  "toolchain_pins": {
+    "gradle": "9.8.2", "agp": "9.4.1", "kotlin": "2.4.21", "sqldelight": "2.4.1",
+    "okhttp": "5.5.1", "coroutines": "1.11.0", "serialization": "1.12.0"
+  },
+  "decisions": {
+    "D1": "import pinned at Mihon v0.21.3 lineage",
+    "D2_D3": "macOS = SwiftUI UI + JVM core; Intel + memory measured (owner condition)",
+    "D4": "Android extension APKs; macOS built-in/remote sources only",
+    "D5": "SQLDelight, locked deps",
+    "D6": "no telemetry",
+    "D7": "GitHub Actions is the build/test authority; automatic CI only",
+    "D8": "GPL-3.0 (owner amendment)",
+    "D9": "reuse upstream reader/image components",
+    "D10": "progressive device testing"
+  },
+  "environment_limits": [
+    "sandbox: no Android SDK / Xcode; CI does all builds",
+    "sandbox: no actionlint / shellcheck",
+    "repo writes via authorized GitHub API channel; CI transfers binaries (ADR-0002)"
+  ],
+  "lessons_top": [
+    "recorded provenance must be re-verified against live upstream before use (F-004)",
+    "PRs created with GITHUB_TOKEN emit pull_request events; runs start approval-required (F-003)",
+    "overlay + patches converge byte-identically; idempotency verified twice (V-001)"
+  ]
+}

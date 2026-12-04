@@ -1,0 +1,274 @@
+diff --git a/app/build.gradle.kts b/app/build.gradle.kts
+index ef8d796..401cb9c 100644
+--- a/app/build.gradle.kts
++++ b/app/build.gradle.kts
+@@ -1,6 +1,5 @@
+ import com.android.build.api.variant.ApplicationVariant
+ import com.android.build.api.variant.BuildConfigField
+-import com.google.firebase.crashlytics.buildtools.gradle.CrashlyticsExtension
+ import mihon.gradle.Config
+ import mihon.gradle.getCurrentTime
+ import mihon.gradle.getLatestCommitCount
+@@ -22,13 +21,6 @@ plugins {
+     alias(libs.plugins.apollo)
+ }
+ 
+-if (Config.includeTelemetry) {
+-    pluginManager.apply {
+-        apply(libs.plugins.google.services.get().pluginId)
+-        apply(libs.plugins.firebase.crashlytics.get().pluginId)
+-    }
+-}
+-
+ val keystorePropertiesFile = layout.settingsDirectory.file("keystore.properties").asFile
+ 
+ android {
+@@ -108,14 +100,6 @@ android {
+ 
+             matchingFallbacks.addAll(commonMatchingFallbacks)
+         }
+-
+-        if (Config.includeTelemetry) {
+-            configureEach {
+-                configure<CrashlyticsExtension> {
+-                    mappingFileUploadEnabled = Config.uploadCrashlyticsMapping
+-                }
+-            }
+-        }
+     }
+ 
+     sourceSets {
+diff --git a/build.gradle.kts b/build.gradle.kts
+index a4993e2..b8137c9 100644
+--- a/build.gradle.kts
++++ b/build.gradle.kts
+@@ -11,8 +11,6 @@ plugins {
+     alias(libs.plugins.android.library) apply false
+     alias(libs.plugins.android.test) apply false
+     alias(libs.plugins.androidx.baselineProfile) apply false
+-    alias(libs.plugins.firebase.crashlytics) apply false
+-    alias(libs.plugins.google.services) apply false
+     alias(libs.plugins.kotlin.compose.compiler) apply false
+     alias(libs.plugins.kotlin.serialization) apply false
+     alias(libs.plugins.metro) apply false
+diff --git a/gradle.properties b/gradle.properties
+index 840067c..b84d0de 100644
+--- a/gradle.properties
++++ b/gradle.properties
+@@ -6,3 +6,6 @@ org.gradle.isolated-projects=true
+ org.gradle.jvmargs=-Xmx4g -Dfile.encoding=UTF-8
+ org.gradle.parallel=true
+ org.gradle.tooling.parallel=true
++
++# Megumi (D6/ADR-0002): telemetry is pinned off regardless of -Pdist.
++include-telemetry=false
+diff --git a/gradle/build-logic/src/main/kotlin/mihon/gradle/BuildConfig.kt b/gradle/build-logic/src/main/kotlin/mihon/gradle/BuildConfig.kt
+index 0d314dc..e7cf6d2 100644
+--- a/gradle/build-logic/src/main/kotlin/mihon/gradle/BuildConfig.kt
++++ b/gradle/build-logic/src/main/kotlin/mihon/gradle/BuildConfig.kt
+@@ -24,8 +24,7 @@ val Project.Config: BuildConfig get() = object : BuildConfig {
+         }
+         ?: Distribution.LOCAL
+ 
+-    override val includeTelemetry: Boolean = project.flag("include-telemetry")
+-        ?: (distribution == Distribution.CI || distribution == Distribution.GITHUB)
++    override val includeTelemetry: Boolean = false // Megumi (D6): telemetry permanently disabled
+ 
+     override val uploadCrashlyticsMapping: Boolean = includeTelemetry && (distribution == Distribution.GITHUB)
+ 
+diff --git a/gradle/libs.versions.toml b/gradle/libs.versions.toml
+index e46ef83..2c85f12 100644
+--- a/gradle/libs.versions.toml
++++ b/gradle/libs.versions.toml
+@@ -38,9 +38,6 @@ composeWebview = "0.33.6"
+ conscrypt = "2.8.0"
+ directionalViewPager = "1.0.0"
+ diskLruCache = "2.0.2"
+-firebase-bom = "35.1.0"
+-firebase-crashlytics = "3.0.8"
+-google-services = "4.5.0"
+ image-decoder = "e03b81e18a"
+ injekt = "1.16.1"
+ jsoup = "1.23.2"
+@@ -136,9 +133,6 @@ composeWebview = { module = "io.github.kevinnzou:compose-webview", version.ref =
+ conscrypt = { module = "org.conscrypt:conscrypt-android", version.ref = "conscrypt" }
+ directionalViewPager = { module = "com.github.tachiyomiorg:DirectionalViewPager", version.ref = "directionalViewPager" }
+ diskLruCache = { module = "com.jakewharton:disklrucache", version.ref = "diskLruCache" }
+-firebase-analytics = { module = "com.google.firebase:firebase-analytics" }
+-firebase-bom = { module = "com.google.firebase:firebase-bom", version.ref = "firebase-bom" }
+-firebase-crashlytics = { module = "com.google.firebase:firebase-crashlytics" }
+ image-decoder = { module = "com.github.mihonapp:image-decoder", version.ref = "image-decoder" }
+ injekt = { module = "uy.kohesive.injekt:injekt-core", version.ref = "injekt" }
+ jsoup = { module = "org.jsoup:jsoup", version.ref = "jsoup" }
+@@ -207,8 +201,6 @@ android-library = { id = "com.android.library", version.ref = "android-gradle" }
+ android-test = { id = "com.android.test", version.ref = "android-gradle" }
+ androidx-baselineProfile = { id = "androidx.baselineprofile", version.ref = "androidx-baselineProfile" }
+ apollo = { id = "com.apollographql.apollo", version.ref = "apollo" }
+-firebase-crashlytics = { id = "com.google.firebase.crashlytics", version.ref = "firebase-crashlytics" }
+-google-services = { id = "com.google.gms.google-services", version.ref = "google-services" }
+ kotlin-compose-compiler = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin-gradle" }
+ kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin-gradle" }
+ kotlin-multiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin-gradle" }
+diff --git a/telemetry/build.gradle.kts b/telemetry/build.gradle.kts
+index 4c2f77e..7ebb590 100644
+--- a/telemetry/build.gradle.kts
++++ b/telemetry/build.gradle.kts
+@@ -1,5 +1,3 @@
+-import mihon.gradle.Config
+-
+ plugins {
+     alias(mihonx.plugins.android.library)
+     alias(mihonx.plugins.spotless)
+@@ -10,22 +8,12 @@ android {
+ 
+     sourceSets {
+         getByName("main") {
+-            if (Config.includeTelemetry) {
+-                kotlin.directories.add("src/firebase/kotlin")
+-            } else {
+-                kotlin.directories.add("src/noop/kotlin")
+-                manifest.srcFile("src/noop/AndroidManifext.xml")
+-            }
++            kotlin.directories.add("src/noop/kotlin")
++            manifest.srcFile("src/noop/AndroidManifest.xml")
+         }
+     }
+ }
+ 
+ dependencies {
+     implementation(projects.core.common)
+-
+-    if (Config.includeTelemetry) {
+-        implementation(platform(libs.firebase.bom))
+-        implementation(libs.firebase.analytics)
+-        implementation(libs.firebase.crashlytics)
+-    }
+ }
+diff --git a/telemetry/src/firebase/kotlin/mihon/telemetry/PackageInfo.kt b/telemetry/src/firebase/kotlin/mihon/telemetry/PackageInfo.kt
+deleted file mode 100644
+index eb81ca8..0000000
+--- a/telemetry/src/firebase/kotlin/mihon/telemetry/PackageInfo.kt
++++ /dev/null
+@@ -1,46 +0,0 @@
+-package mihon.telemetry
+-
+-import android.content.pm.PackageInfo
+-import android.content.pm.PackageManager
+-import android.content.pm.Signature
+-import android.os.Build
+-import java.security.MessageDigest
+-
+-internal fun PackageInfo.getCertificateFingerprints(): List<String> {
+-    return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+-        val signingInfo = signingInfo!!
+-        if (signingInfo.hasMultipleSigners()) {
+-            signingInfo.apkContentsSigners
+-        } else {
+-            signingInfo.signingCertificateHistory
+-        }
+-    } else {
+-        @Suppress("DEPRECATION")
+-        signatures
+-    }
+-        ?.map(Signature::getCertificateFingerprint)
+-        ?.toList()
+-        ?: emptyList()
+-}
+-
+-internal val SignatureFlags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+-    PackageManager.GET_SIGNING_CERTIFICATES
+-} else {
+-    @Suppress("DEPRECATION")
+-    PackageManager.GET_SIGNATURES
+-}
+-
+-@OptIn(ExperimentalStdlibApi::class)
+-private val CertificateFingerprintHexFormat = HexFormat {
+-    upperCase = true
+-    bytes {
+-        byteSeparator = ":"
+-    }
+-}
+-
+-@OptIn(ExperimentalStdlibApi::class)
+-private fun Signature.getCertificateFingerprint(): String {
+-    return MessageDigest.getInstance("SHA-256")
+-        .digest(toByteArray())
+-        .toHexString(CertificateFingerprintHexFormat)
+-}
+diff --git a/telemetry/src/firebase/kotlin/mihon/telemetry/TelemetryConfig.kt b/telemetry/src/firebase/kotlin/mihon/telemetry/TelemetryConfig.kt
+deleted file mode 100644
+index d4018fc..0000000
+--- a/telemetry/src/firebase/kotlin/mihon/telemetry/TelemetryConfig.kt
++++ /dev/null
+@@ -1,70 +0,0 @@
+-package mihon.telemetry
+-
+-import android.content.Context
+-import android.content.pm.PackageManager
+-import android.os.Build
+-import com.google.firebase.FirebaseApp
+-import com.google.firebase.analytics.FirebaseAnalytics
+-import com.google.firebase.crashlytics.FirebaseCrashlytics
+-import logcat.LogPriority
+-import tachiyomi.core.common.util.system.logcat
+-
+-object TelemetryConfig {
+-    private var analytics: FirebaseAnalytics? = null
+-    private var crashlytics: FirebaseCrashlytics? = null
+-
+-    fun init(context: Context) {
+-        // To stop forks/test builds from polluting our data
+-        if (!context.isMihonProductionApp()) return
+-
+-        // Check if Google Play Services is available before initializing Firebase
+-        if (!isGooglePlayServicesAvailable(context)) {
+-            logcat(LogPriority.WARN) { "Google Play Services not available, skipping Firebase initialization" }
+-            return
+-        }
+-
+-        try {
+-            analytics = FirebaseAnalytics.getInstance(context)
+-            analytics?.setUserProperty("preferred_abi", Build.SUPPORTED_ABIS[0])
+-            FirebaseApp.initializeApp(context)
+-            crashlytics = FirebaseCrashlytics.getInstance()
+-        } catch (e: Exception) {
+-            logcat(LogPriority.ERROR, e) { "Failed to initialize Firebase" }
+-        }
+-    }
+-
+-    private fun isGooglePlayServicesAvailable(context: Context): Boolean {
+-        return try {
+-            context.packageManager
+-                .getPackageInfo("com.google.android.gms", PackageManager.GET_META_DATA)
+-                .applicationInfo
+-                ?.enabled == true
+-        } catch (e: PackageManager.NameNotFoundException) {
+-            false
+-        }
+-    }
+-
+-    fun setAnalyticsEnabled(enabled: Boolean) {
+-        analytics?.setAnalyticsCollectionEnabled(enabled)
+-    }
+-
+-    fun setCrashlyticsEnabled(enabled: Boolean) {
+-        crashlytics?.isCrashlyticsCollectionEnabled = enabled
+-    }
+-
+-    private fun Context.isMihonProductionApp(): Boolean {
+-        if (packageName !in MIHON_PACKAGES) return false
+-
+-        return packageManager.getPackageInfo(packageName, SignatureFlags)
+-            .getCertificateFingerprints()
+-            .any { it == MIHON_CERTIFICATE_FINGERPRINT }
+-    }
+-
+-    fun recordException(throwable: Throwable) {
+-        crashlytics?.recordException(throwable)
+-    }
+-}
+-
+-private val MIHON_PACKAGES = hashSetOf("app.mihon", "app.mihon.debug")
+-private const val MIHON_CERTIFICATE_FINGERPRINT =
+-    "9A:DD:65:5A:78:E9:6C:4E:C7:A5:3E:F8:9D:CC:B5:57:CB:5D:76:74:89:FA:C5:E7:85:D6:71:A5:A7:5D:4D:A2"
